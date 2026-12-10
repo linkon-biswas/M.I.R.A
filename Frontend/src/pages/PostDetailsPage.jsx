@@ -169,11 +169,11 @@ export default function PostDetailsPage() {
     reach: true,
     likes: true,
     comments: true,
-    shares: true,
-    clicks: true,
-    saves: true,
-    views: true,
-    engagementRate: true,
+    shares: false,
+    clicks: false,
+    saves: false,
+    views: false,
+    engagementRate: false,
   });
 
   const loadPostData = async (forceRefresh = false) => {
@@ -534,12 +534,12 @@ export default function PostDetailsPage() {
           <StatCard title="Unique Reach" value={metrics.reach} icon={Users} color="purple" />
           <StatCard
             title={(post?.platforms?.[0]?.platform || analytics?.platform || '').toLowerCase() === 'facebook' ? 'Total Reactions' : 'Reactions'}
-            value={metrics.likes}
+            value={Math.max(metrics.likes || 0, typeof totalBreakdownCount === 'number' ? totalBreakdownCount : 0)}
             icon={Heart}
             color="emerald"
           />
           <StatCard title="Engagement Rate" value={`${metrics.engagementRate}%`} icon={TrendingUp} color="amber" />
-          <StatCard title="Comments" value={metrics.comments} icon={MessageSquare} color="indigo" />
+          <StatCard title="Comments" value={Math.max(metrics.comments || 0, comments.length || 0)} icon={MessageSquare} color="indigo" />
           <StatCard title="Shares" value={metrics.shares} icon={Share2} color="blue" />
           <StatCard title="Saves" value={metrics.saves} icon={Bookmark} color="emerald" />
           <StatCard title="Link Clicks" value={metrics.clicks} icon={MousePointer} color="purple" />
@@ -626,10 +626,18 @@ export default function PostDetailsPage() {
               })}
             </div>
 
-            {/* Multi-Line Chart */}
+            {/* Smooth Gradient Area Chart */}
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={timelineChartData} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
+                <AreaChart data={timelineChartData} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
+                  <defs>
+                    {timelineMetricConfigs.map((cfg) => (
+                      <linearGradient key={`grad-${cfg.key}`} id={`grad-${cfg.key}`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={cfg.color} stopOpacity={0.28} />
+                        <stop offset="95%" stopColor={cfg.color} stopOpacity={0.02} />
+                      </linearGradient>
+                    ))}
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.4} />
                   <XAxis
                     dataKey="displayDate"
@@ -675,22 +683,23 @@ export default function PostDetailsPage() {
                   {timelineMetricConfigs.map((cfg) => {
                     if (!visibleTimelineMetrics[cfg.key]) return null;
                     return (
-                      <Line
+                      <Area
                         key={cfg.key}
                         type="monotone"
                         dataKey={cfg.key}
                         name={cfg.label}
                         stroke={cfg.color}
-                        strokeWidth={2}
+                        strokeWidth={2.5}
                         strokeDasharray={cfg.strokeDasharray}
+                        fill={`url(#grad-${cfg.key})`}
                         yAxisId={cfg.yAxisId}
-                        dot={{ r: 3, fill: cfg.color }}
-                        activeDot={{ r: 5 }}
+                        dot={false}
+                        activeDot={{ r: 5, strokeWidth: 0 }}
                         connectNulls={false}
                       />
                     );
                   })}
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>

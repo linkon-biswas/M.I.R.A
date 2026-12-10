@@ -239,6 +239,7 @@ export class TrackingController {
         res.setHeader('Access-Control-Allow-Origin', val.origin);
         res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
         res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
         res.setHeader('Access-Control-Max-Age', '86400');
       }
     }
@@ -317,6 +318,7 @@ export class TrackingController {
       res.setHeader('Access-Control-Allow-Origin', validatedOrigin);
       res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
 
       res.status(200).json(result);
     } catch (err: any) {

@@ -1,5 +1,5 @@
 import { createApp } from './app';
-import { config, validateConfig } from './config/env';
+import { config, validateConfig, assertDatabaseConfigured } from './config/env';
 import { PostRepositoryService } from './social/services/post-repository.service';
 import { ZernioPublisher } from './social/providers/zernio/zernio.publisher';
 import { ZernioClient } from './social/providers/zernio/zernio.client';
@@ -7,9 +7,11 @@ import { PlatformRouter } from './social/router/platform.router';
 import { ScheduledPostService } from './social/services/scheduled-post.service';
 
 try {
+  assertDatabaseConfigured();
   validateConfig();
 } catch (err: any) {
-  console.warn('[Warning]', err.message);
+  console.error('❌ [Startup Error]', err.message);
+  process.exit(1);
 }
 
 const app = createApp();

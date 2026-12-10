@@ -25,13 +25,16 @@ const loginSchema = z.object({
   password: z.string().min(1, { message: 'Password is required.' }),
 });
 
-const COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: config.nodeEnv === 'production',
-  sameSite: 'strict' as const,
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-  path: '/',
-};
+function getCookieOptions(req: Request) {
+  const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  return {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: isHttps ? ('none' as const) : ('lax' as const),
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: '/',
+  };
+}
 
 export class AuthController {
   private userRepository: UserRepository;
@@ -60,7 +63,7 @@ export class AuthController {
       const user = await this.userRepository.createUser(email, passwordHash, 'user');
       const token = generateToken(user.id, user.role);
 
-      res.cookie('auth_token', token, COOKIE_OPTIONS);
+      res.cookie('auth_token', token, getCookieOptions(req));
       res.status(201).json({
         success: true,
         user: { id: user.id, email: user.email, role: user.role },
@@ -99,7 +102,7 @@ export class AuthController {
       }
 
       const token = generateToken(user.id, user.role);
-      res.cookie('auth_token', token, COOKIE_OPTIONS);
+      res.cookie('auth_token', token, getCookieOptions(req));
       res.status(200).json({
         success: true,
         user: { id: user.id, email: user.email, role: user.role },
@@ -110,12 +113,13 @@ export class AuthController {
     }
   };
 
-  logout = async (_req: Request, res: Response): Promise<void> => {
+  logout = async (req: Request, res: Response): Promise<void> => {
+    const opts = getCookieOptions(req);
     res.clearCookie('auth_token', {
-      httpOnly: COOKIE_OPTIONS.httpOnly,
-      secure: COOKIE_OPTIONS.secure,
-      sameSite: COOKIE_OPTIONS.sameSite,
-      path: COOKIE_OPTIONS.path,
+      httpOnly: opts.httpOnly,
+      secure: opts.secure,
+      sameSite: opts.sameSite,
+      path: opts.path,
     });
     res.status(200).json({ success: true });
   };
@@ -170,7 +174,7 @@ export class AuthController {
       const owner = await this.userRepository.createOwnerWithAssociations(parsed.data.email, passwordHash);
 
       const token = generateToken(owner.id, owner.role);
-      res.cookie('auth_token', token, COOKIE_OPTIONS);
+      res.cookie('auth_token', token, getCookieOptions(req));
       res.status(201).json({ success: true, message: 'Owner account created.' });
     } catch (err: any) {
       if (err?.code === '23505') {

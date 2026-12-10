@@ -1,5 +1,17 @@
 import dotenv from 'dotenv';
-dotenv.config();
+import path from 'path';
+
+export function loadEnvConfig(): void {
+  const envPath = process.env.DOTENV_CONFIG_PATH;
+  if (envPath) {
+    dotenv.config({ path: path.resolve(envPath) });
+  } else {
+    dotenv.config();
+    dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+  }
+}
+
+loadEnvConfig();
 
 export interface AppConfig {
   port: number;
@@ -53,6 +65,14 @@ export function getAllowedOrigins(): string[] {
   }
 
   return Array.from(new Set(['http://localhost:5173', ...envOrigins]));
+}
+
+export function assertDatabaseConfigured(): void {
+  if (config.nodeEnv !== 'test' && !process.env.DATABASE_URL && !process.env.TEST_DATABASE_URL) {
+    throw new Error(
+      'DATABASE_URL is not configured. PostgreSQL is required for persistent authentication and data storage. Set DOTENV_CONFIG_PATH to your environment file (e.g. DOTENV_CONFIG_PATH=path/to/.env).'
+    );
+  }
 }
 
 export function validateConfig(): void {

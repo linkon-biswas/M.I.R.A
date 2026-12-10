@@ -2,8 +2,13 @@ import { Pool, PoolClient } from 'pg';
 import dotenv from 'dotenv';
 import path from 'path';
 
-dotenv.config();
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+const envPath = process.env.DOTENV_CONFIG_PATH;
+if (envPath) {
+  dotenv.config({ path: path.resolve(envPath) });
+} else {
+  dotenv.config();
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+}
 
 let pool: Pool | null = null;
 

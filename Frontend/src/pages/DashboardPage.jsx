@@ -20,6 +20,7 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import EmptyState from '../components/EmptyState';
 import CampaignTrackingSection from '../components/CampaignTrackingSection';
 import ConnectWebsiteSection from '../components/ConnectWebsiteSection';
+import FacebookCommentsSection from '../components/FacebookCommentsSection';
 import { formatDate } from '../utils/formatters';
 
 export default function DashboardPage() {
@@ -299,6 +300,8 @@ export default function DashboardPage() {
 
       {/* Phase 2: Connect Website & On-Site Activity Tracking */}
       <ConnectWebsiteSection />
+
+      <FacebookCommentsSection />
 
       {/* Recent Posts Activity */}
       <div className="glass-panel p-6 rounded-2xl border border-slate-800">

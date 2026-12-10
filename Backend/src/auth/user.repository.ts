@@ -20,25 +20,46 @@ export interface User {
 
 export class UserRepository {
   private static profileCache: Map<string, string> = new Map();
+  private static has004Column: boolean | null = null;
   private memoryUsers: Map<string, User> = new Map();
   private memoryLegacyAssigned = false;
   private memoryOwnerAccounts: Map<string, any> = new Map();
+
+  constructor() {
+    if (process.env.NODE_ENV !== 'test' && !getDbPool()) {
+      throw new Error(
+        'Database connection required: DATABASE_URL is not configured. Set DOTENV_CONFIG_PATH or configure DATABASE_URL in your environment file.'
+      );
+    }
+  }
 
   async findByEmail(email: string): Promise<User | null> {
     const pool = getDbPool();
     if (pool) {
       let result;
-      try {
+      if (UserRepository.has004Column === false) {
         result = await pool.query(
-          'SELECT id, email, password_hash, role, created_at, zernio_profile_id FROM users WHERE email = $1',
+          'SELECT id, email, password_hash, role, created_at FROM users WHERE LOWER(email) = LOWER($1)',
           [email]
         );
-      } catch {
-        // Fallback if migration 004 is not yet applied
-        result = await pool.query(
-          'SELECT id, email, password_hash, role, created_at FROM users WHERE email = $1',
-          [email]
-        );
+      } else {
+        try {
+          result = await pool.query(
+            'SELECT id, email, password_hash, role, created_at, zernio_profile_id FROM users WHERE LOWER(email) = LOWER($1)',
+            [email]
+          );
+          UserRepository.has004Column = true;
+        } catch (err: any) {
+          if (err?.code === '42703' || err?.message?.includes('zernio_profile_id')) {
+            UserRepository.has004Column = false;
+            result = await pool.query(
+              'SELECT id, email, password_hash, role, created_at FROM users WHERE LOWER(email) = LOWER($1)',
+              [email]
+            );
+          } else {
+            throw err;
+          }
+        }
       }
       if (result.rows.length === 0) return null;
       const row = result.rows[0];
@@ -60,6 +81,12 @@ export class UserRepository {
       };
     }
 
+    if (process.env.NODE_ENV !== 'test') {
+      throw new Error(
+        'Database connection required: PostgreSQL pool is not active. In-memory authentication fallback is disabled in normal development.'
+      );
+    }
+
     const found = Array.from(this.memoryUsers.values()).find(
       (u) => u.email.toLowerCase() === email.toLowerCase()
     );
@@ -70,17 +97,29 @@ export class UserRepository {
     const pool = getDbPool();
     if (pool) {
       let result;
-      try {
-        result = await pool.query(
-          'SELECT id, email, password_hash, role, created_at, zernio_profile_id FROM users WHERE id = $1',
-          [id]
-        );
-      } catch {
-        // Fallback if migration 004 is not yet applied
+      if (UserRepository.has004Column === false) {
         result = await pool.query(
           'SELECT id, email, password_hash, role, created_at FROM users WHERE id = $1',
           [id]
         );
+      } else {
+        try {
+          result = await pool.query(
+            'SELECT id, email, password_hash, role, created_at, zernio_profile_id FROM users WHERE id = $1',
+            [id]
+          );
+          UserRepository.has004Column = true;
+        } catch (err: any) {
+          if (err?.code === '42703' || err?.message?.includes('zernio_profile_id')) {
+            UserRepository.has004Column = false;
+            result = await pool.query(
+              'SELECT id, email, password_hash, role, created_at FROM users WHERE id = $1',
+              [id]
+            );
+          } else {
+            throw err;
+          }
+        }
       }
       if (result.rows.length === 0) return null;
       const row = result.rows[0];
@@ -100,6 +139,12 @@ export class UserRepository {
         createdAt: row.created_at,
         zernioProfileId: cleanProfileId,
       };
+    }
+
+    if (process.env.NODE_ENV !== 'test') {
+      throw new Error(
+        'Database connection required: PostgreSQL pool is not active. In-memory authentication fallback is disabled in normal development.'
+      );
     }
 
     return this.memoryUsers.get(id) || null;
@@ -151,6 +196,12 @@ export class UserRepository {
       };
     }
 
+    if (process.env.NODE_ENV !== 'test') {
+      throw new Error(
+        'Database connection required: PostgreSQL pool is not active. In-memory authentication fallback is disabled in normal development.'
+      );
+    }
+
     const user: User = {
       id,
       email,
@@ -169,6 +220,12 @@ export class UserRepository {
         "SELECT COUNT(*) as count FROM users WHERE role = 'owner'"
       );
       return parseInt(result.rows[0].count, 10) > 0;
+    }
+
+    if (process.env.NODE_ENV !== 'test') {
+      throw new Error(
+        'Database connection required: PostgreSQL pool is not active. In-memory authentication fallback is disabled in normal development.'
+      );
     }
 
     return Array.from(this.memoryUsers.values()).some((u) => u.role === 'owner');
@@ -286,7 +343,13 @@ export class UserRepository {
       }
     }
 
-    // In-memory fallback
+    if (process.env.NODE_ENV !== 'test') {
+      throw new Error(
+        'Database connection required: PostgreSQL pool is not active. In-memory authentication fallback is disabled in normal development.'
+      );
+    }
+
+    // In-memory fallback (test environment only)
     if (Array.from(this.memoryUsers.values()).some((u) => u.role === 'owner')) {
       throw new Error('Owner account already exists.');
     }
